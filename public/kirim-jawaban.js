@@ -100,7 +100,61 @@
    * H5P.ImagePair memakai displayResult dan membukanya sebagai metode publik;
    * tombol Check bawaannya memanggil fungsi yang sama persis.
    */
-  var FUNGSI_PENILAIAN = ['displayResult', 'showResult', 'showEvaluation', 'checkAnswer'];
+  var FUNGSI_PENILAIAN = [
+    'gameSubmitted',
+    'displayResult',
+    'showResult',
+    'showEvaluation',
+    'checkAnswer',
+  ];
+
+  /**
+   * Sebagian tipe PUNYA kontrak nilai tapi nilainya baru lahir saat fungsi
+   * penilaiannya sendiri dijalankan — sebelum itu getScore() mengembalikan 0.
+   *
+   * H5P.ImageSequencing begitu: seluruh perhitungan ada di dalam
+   * gameSubmitted(), fungsi yang dipanggil tombol Check bawaannya. Peserta
+   * yang menekan Kirim tanpa menekan Check lebih dulu mengirim 0 meski
+   * susunannya benar — satu sesi nyata berisi belasan peserta 0/6 karena ini.
+   *
+   * Syaratnya sengaja sempit: hanya kalau kontraknya melaporkan 0 PADAHAL
+   * peserta sudah menjawab. Tipe yang nilainya hidup terus (Find the Words
+   * menghitung numFound, Crossword dan Drag Question menghitung dari keadaan
+   * saat itu) tidak pernah masuk ke sini selama nilainya bukan nol, jadi
+   * perilakunya tidak berubah. Kalau nilainya memang nol, memanggil fungsi
+   * penilaiannya sama saja dengan menekan Check — hasilnya tetap nol.
+   */
+  function picuPenilaianKalauPerlu() {
+    var inst = instansi();
+    if (!inst) return;
+
+    if (typeof inst.getScore !== 'function') return;
+    try {
+      if (inst.getScore() !== 0) return;
+    } catch (e) {
+      return;
+    }
+
+    // Tanpa jawaban apa pun, tidak ada yang perlu dinilai.
+    if (typeof inst.getAnswerGiven === 'function') {
+      try {
+        if (!inst.getAnswerGiven()) return;
+      } catch (e) {
+        return;
+      }
+    }
+
+    for (var i = 0; i < FUNGSI_PENILAIAN.length; i++) {
+      var nama = FUNGSI_PENILAIAN[i];
+      if (typeof inst[nama] !== 'function') continue;
+      try {
+        inst[nama]();
+      } catch (e) {
+        /* biarkan nilainya apa adanya */
+      }
+      return;
+    }
+  }
 
   /** Fungsi penilaian milik konten, kalau ia tidak punya kontrak nilai. */
   function penilaiBawaan() {
@@ -183,6 +237,8 @@
 
   if (tombol) {
     tombol.addEventListener('click', function () {
+      picuPenilaianKalauPerlu();
+
       var s = pernyataanDariKontrak();
       if (s) {
         kirim(s, false);
