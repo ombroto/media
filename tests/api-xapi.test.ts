@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from 'vitest';
+﻿import { afterAll, beforeEach, expect, test } from 'vitest';
 import { POST } from '@/app/api/xapi/route';
 import { pool, query } from '@/lib/db';
 import { NAMA_COOKIE_PESERTA } from '@/lib/nama-cookie';
@@ -234,3 +234,28 @@ test('pernyataan tanpa kunci statement dibalas 400', async () => {
   const res = await POST(permintaan(token, { bukan: 'statement' }));
   expect(res.status).toBe(400);
 });
+
+test('tiga puluh pengiriman serentak tidak membuat kolam koneksi mati rapat', async () => {
+  // Dulu satu pengiriman memegang satu koneksi SAMBIL meminta koneksi kedua
+  // untuk menandai kontennya. Begitu jumlah pengiriman serentak menyamai
+  // ukuran kolam, semua pemegang saling menunggu dan tidak ada yang bisa
+  // maju: terukur 100% gagal setelah 10 detik — persis saat satu kelas
+  // menekan Kirim bersamaan.
+  const { sesi } = await siapkan();
+
+  const peserta = [];
+  for (let i = 0; i < 30; i++) {
+    const m = await mulaiPeserta(sesi.id, `Peserta ${i}`);
+    if (!m.ok) throw new Error('peserta gagal');
+    peserta.push(m.token);
+  }
+
+  const jawaban = await Promise.all(
+    peserta.map((t) => POST(permintaan(t, { statement: statement({ verb: 'completed' }) }))),
+  );
+
+  expect(jawaban.map((r) => r.status)).toEqual(peserta.map(() => 200));
+  expect(await query('select id from participants where finished_at is not null')).toHaveLength(30);
+});
+
+

@@ -19,6 +19,18 @@ export async function catatPernyataan(
   participantId: number,
   statement: unknown,
 ): Promise<{ berskor: boolean }> {
+  const hasil = await dalamTransaksi(participantId, statement);
+  if (hasil.kontenUntukDitandai !== null) {
+    await tandaiScoring(hasil.kontenUntukDitandai, 'scored');
+  }
+  return { berskor: hasil.berskor };
+}
+
+async function dalamTransaksi(
+  participantId: number,
+  statement: unknown,
+): Promise<{ berskor: boolean; kontenUntukDitandai: number | null }> {
+  let kontenUntukDitandai: number | null = null;
   const klien = await pool.connect();
 
   try {
@@ -31,7 +43,7 @@ export async function catatPernyataan(
     );
     if (terkunci.rows.length === 0) {
       await klien.query('rollback');
-      return { berskor: false };
+      return { berskor: false, kontenUntukDitandai };
     }
 
     await klien.query(
@@ -47,7 +59,7 @@ export async function catatPernyataan(
     const nilai = pilihNilaiResmi(semua.rows as Pernyataan[]);
     if (!nilai) {
       await klien.query('commit');
-      return { berskor: false };
+      return { berskor: false, kontenUntukDitandai };
     }
 
     await klien.query(
@@ -67,9 +79,14 @@ export async function catatPernyataan(
 
     await klien.query('commit');
 
-    if (konten.rows[0]) await tandaiScoring(konten.rows[0].content_id, 'scored');
+    // Penandaan konten dikerjakan SETELAH koneksi ini dilepas, di bawah.
+    // Memanggilnya di sini berarti satu permintaan memegang satu koneksi
+    // sambil menunggu koneksi kedua — dan ketika seluruh kelas menekan Kirim
+    // bersamaan, semua pemegang saling menunggu sampai kolamnya mati rapat.
+    // Terukur: 25 pengiriman serentak gagal seluruhnya setelah 10 detik.
+    kontenUntukDitandai = konten.rows[0]?.content_id ?? null;
 
-    return { berskor: true };
+    return { berskor: true, kontenUntukDitandai };
   } catch (e) {
     await klien.query('rollback').catch(() => {});
     throw e;
