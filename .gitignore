@@ -2,6 +2,11 @@ node_modules/
 .next/
 out/
 .env.local
+# `vercel env pull` menulis nilai env produksi — termasuk kata sandi basis
+# data — ke berkas seperti .env.production.local. Jangan sampai ikut ter-commit.
+.env*.local
+# Tautan proyek yang dibuat `vercel link`.
+.vercel/
 # Artefak H5P ikut dibawa ke deploy: pustaka tipe konten dan konten itu
 # sendiri dibaca saat menjalankan, dan disk Vercel tidak bisa ditulis.
 # Yang tidak perlu ikut: area kerja sementara dan unduhan gudang.
