@@ -95,7 +95,15 @@ export async function tandaiScoring(
   scoring: 'scored' | 'unscored',
 ): Promise<void> {
   if (scoring === 'scored') {
-    await query(`update contents set scoring = 'scored' where id = $1`, [contentId]);
+    // Syarat `scoring <> 'scored'` membuat penandaan kedua dan seterusnya jadi
+    // kosong. Tanpa itu, tiap pengiriman jawaban menulis ulang baris konten
+    // yang sama: satu kelas yang menekan Kirim berbarengan akan saling
+    // menunggu kunci baris yang sama, padahal nilainya sudah benar sejak
+    // peserta pertama.
+    await query(
+      `update contents set scoring = 'scored' where id = $1 and scoring <> 'scored'`,
+      [contentId],
+    );
     return;
   }
   await query(

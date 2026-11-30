@@ -114,6 +114,31 @@ test('tandaiScoring tidak menurunkan scored kembali ke unscored', async () => {
   expect((await ambilKonten(k.id))?.scoring).toBe('scored');
 });
 
+test('menandai scored dua kali tidak menulis ulang barisnya', async () => {
+  // Penandaan berulang datang dari tiap peserta yang mengirim jawaban. Kalau
+  // tiap kali menulis, satu kelas yang menekan Kirim berbarengan saling
+  // menunggu kunci baris konten yang sama.
+  const guru = await buatGuru();
+  const k = await simpanKonten(guru, konten('H5P.Crossword'));
+
+  await tandaiScoring(k.id, 'scored');
+  // ctid adalah alamat fisik barisnya: tiap UPDATE membuat versi baru dan
+  // mengubahnya, jadi ctid yang tetap membuktikan tidak ada penulisan.
+  const [sebelum] = await query<{ ctid: string }>(
+    'select ctid::text as ctid from contents where id = $1',
+    [k.id],
+  );
+
+  await tandaiScoring(k.id, 'scored');
+  const [sesudah] = await query<{ ctid: string }>(
+    'select ctid::text as ctid from contents where id = $1',
+    [k.id],
+  );
+
+  expect(sesudah.ctid).toBe(sebelum.ctid);
+  expect((await ambilKonten(k.id))?.scoring).toBe('scored');
+});
+
 test('ambilKonten mengembalikan null untuk id yang tidak ada', async () => {
   expect(await ambilKonten(987654)).toBeNull();
 });

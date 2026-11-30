@@ -35,15 +35,16 @@ const nextConfig: NextConfig = {
    * menjalankan, dan disk Vercel di luar bundel tidak bisa ditulis — jadi
    * keduanya harus ada di sini, bukan dipasang saat berjalan.
    *
-   * Kuncinya '/**', bukan '/*': kunci dicocokkan sebagai pola rute, dan '/*'
-   * hanya mengena rute satu segmen — sementara yang membutuhkan artefak ini
-   * justru /h5p/[...path] dan /h5p/view/[contentId] yang bertingkat.
+   * Kuncinya disebut per rute, bukan '/**'. Dengan '/**' artefaknya ikut ke
+   * SETIAP fungsi — halaman depan pun membawa 3.505 berkas dan 28 MB yang
+   * tidak pernah dibacanya, dan bundel sebesar itu memperlambat cold start di
+   * mana-mana. Yang benar-benar membaca artefak hanya rute di bawah /h5p.
    *
    * Aset inti klien tidak ada di sini: rute /h5p/core/* mengalihkannya ke
    * salinan statis di public/, yang disajikan CDN tanpa melibatkan fungsi.
    */
   outputFileTracingIncludes: {
-    '/**': [
+    '/h5p/**': [
       'data/h5p/libraries/**/*',
       'data/h5p/content/**/*',
     ],
